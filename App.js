@@ -4,7 +4,6 @@ import { NavigationContainer } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import {
   ListChecks,
-  PieChart,
   Settings,
   History,
   LayoutTemplate,
@@ -17,27 +16,6 @@ import TemplatesScreen from "./screens/TemplatesScreen";
 
 const Tab = createBottomTabNavigator();
 const API_BASE = process.env.EXPO_PUBLIC_API_URL;
-
-function StatsScreen({ items }) {
-  const total = items.length;
-  const bought = items.filter((i) => i.isBought).length;
-  const progress = total > 0 ? Math.round((bought / total) * 100) : 0;
-
-  return (
-    <View style={styles.center}>
-      <PieChart color="#6366f1" size={64} />
-      <Text style={styles.statsTitle}>Postęp zakupów</Text>
-      <View style={styles.statsCard}>
-        <Text style={styles.statsValue}>{progress}%</Text>
-        <Text style={styles.statsLabel}>Produktów w koszyku</Text>
-      </View>
-      <View style={styles.detailsRow}>
-        <Text>Wszystkie: {total}</Text>
-        <Text>Kupione: {bought}</Text>
-      </View>
-    </View>
-  );
-}
 
 function SettingsScreen({ onClearAll, onClearArchives }) {
   return (
@@ -85,9 +63,7 @@ export default function App() {
       await axios.delete(`${API_BASE}/items-all`);
       setItems([]);
       alert("Lista została wyczyszczona!");
-    } catch (error) {
-      console.error("Błąd czyszczenia:", error);
-    }
+    } catch (error) {}
   };
 
   const clearAllArchives = async () => {
@@ -128,13 +104,6 @@ export default function App() {
         />
 
         <Tab.Screen
-          name="Statystyki"
-          options={{ tabBarIcon: ({ color }) => <PieChart color={color} /> }}
-        >
-          {() => <StatsScreen items={items} />}
-        </Tab.Screen>
-
-        <Tab.Screen
           name="Archiwum"
           component={ArchiveScreen}
           options={{ tabBarIcon: ({ color }) => <History color={color} /> }}
@@ -165,22 +134,6 @@ const styles = StyleSheet.create({
     marginTop: 20,
     color: "#1e293b",
   },
-  statsCard: {
-    backgroundColor: "white",
-    padding: 30,
-    borderRadius: 100,
-    width: 180,
-    height: 180,
-    justifyContent: "center",
-    alignItems: "center",
-    marginVertical: 30,
-    elevation: 10,
-    shadowColor: "#6366f1",
-    shadowOpacity: 0.2,
-  },
-  statsValue: { fontSize: 42, fontWeight: "900", color: "#6366f1" },
-  statsLabel: { fontSize: 12, color: "#64748b", textAlign: "center" },
-  detailsRow: { flexDirection: "row", gap: 20 },
   menuItem: {
     width: "100%",
     padding: 15,

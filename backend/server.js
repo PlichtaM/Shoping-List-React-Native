@@ -36,16 +36,16 @@ let templates = [
     id: "t1",
     name: "Podstawowe",
     items: [
-      { name: "Chleb", amount: "1" },
-      { name: "Mleko", amount: "2" },
+      { name: "Chleb", amount: "1", unit: "szt" },
+      { name: "Mleko", amount: "2", unit: "l" },
     ],
   },
   {
     id: "t2",
     name: "Siłownia",
     items: [
-      { name: "Woda", amount: "1.5" },
-      { name: "Banan", amount: "3" },
+      { name: "Woda", amount: "1.5", unit: "l" },
+      { name: "Banan", amount: "3", unit: "szt" },
     ],
   },
 ];
@@ -64,21 +64,25 @@ app.post("/items", (req, res) => {
   res.status(201).json(newItem);
 });
 
+app.patch("/items/:id", (req, res) => {
+  const item = shoppingList.find((i) => i.id === req.params.id);
+
+  if (!item) {
+    return res.status(404).json({ message: "Nie znaleziono produktu" });
+  }
+
+  if (req.body && req.body.amount !== undefined) {
+    item.amount = req.body.amount;
+  } else {
+    item.isBought = !item.isBought;
+  }
+
+  res.json(item);
+});
+
 app.delete("/items/:id", (req, res) => {
   shoppingList = shoppingList.filter((item) => item.id !== req.params.id);
   res.status(204).send();
-});
-
-app.patch("/items/:id", (req, res) => {
-  const { id } = req.params;
-  const item = shoppingList.find((i) => i.id === id);
-
-  if (item) {
-    item.isBought = !item.isBought;
-    res.json(item);
-  } else {
-    res.status(404).json({ message: "Nie znaleziono produktu" });
-  }
 });
 
 app.delete("/items-all", (req, res) => {
@@ -87,8 +91,9 @@ app.delete("/items-all", (req, res) => {
 });
 
 app.post("/archive", (req, res) => {
-  if (shoppingList.length === 0)
+  if (shoppingList.length === 0) {
     return res.status(400).json({ message: "Lista jest pusta" });
+  }
 
   const archivedList = {
     id: Date.now().toString(),
@@ -101,9 +106,7 @@ app.post("/archive", (req, res) => {
   res.status(201).json(archivedList);
 });
 
-app.get("/archives", (req, res) => {
-  res.json(archives);
-});
+app.get("/archives", (req, res) => res.json(archives));
 
 app.delete("/archives-all", (req, res) => {
   archives = [];
@@ -111,23 +114,6 @@ app.delete("/archives-all", (req, res) => {
 });
 
 app.get("/templates", (req, res) => res.json(templates));
-
-app.post("/templates/apply/:id", (req, res) => {
-  const template = templates.find((t) => t.id === req.params.id);
-  if (template) {
-    const newItems = template.items.map((i) => ({
-      id: Math.random().toString(36).substr(2, 9),
-      name: i.name,
-      amount: i.amount,
-      unit: i.unit || "szt",
-      isBought: false,
-    }));
-    shoppingList.push(...newItems);
-    res.json(shoppingList);
-  } else {
-    res.status(404).send();
-  }
-});
 
 app.post("/templates", (req, res) => {
   const { name } = req.body;
@@ -140,51 +126,43 @@ app.post("/templates", (req, res) => {
     items: shoppingList.map((item) => ({
       name: item.name,
       amount: item.amount,
-      unit: item.unit,
+      unit: item.unit || "szt",
     })),
   };
   templates.push(newTemplate);
   res.status(201).json(newTemplate);
 });
-app.delete("/items/:id", (req, res) => {
-  shoppingList = shoppingList.filter((item) => item.id !== req.params.id);
-  res.status(204).send();
-});
 
-app.delete("/items-all", (req, res) => {
-  shoppingList = [];
-  res.status(204).send();
-});
-
-app.post("/archive", (req, res) => {
-  if (shoppingList.length === 0)
-    return res.status(400).json({ message: "Lista jest pusta" });
-
-  const archivedList = {
-    id: Date.now().toString(),
-    date: new Date().toLocaleString("pl-PL"),
-    items: [...shoppingList],
-  };
-
-  archives.push(archivedList);
-  shoppingList = []; 
-  res.status(201).json(archivedList);
-});
-
-app.get("/archives", (req, res) => {
-  res.json(archives);
-});
-
-app.patch("/items/:id", (req, res) => {
-  const { id } = req.params;
-  const item = shoppingList.find((i) => i.id === id);
-
-  if (item) {
-    item.isBought = !item.isBought;
-    res.json(item);
+app.post("/templates/apply/:id", (req, res) => {
+  const template = templates.find((t) => t.id === req.params.id);
+  if (template) {
+    const newItems = template.items.map((i) => ({
+      id: Math.random().toString(36).substring(2, 11),
+      name: i.name,
+      amount: i.amount,
+      unit: i.unit || "szt",
+      isBought: false,
+    }));
+    shoppingList.push(...newItems);
+    res.json(shoppingList);
   } else {
-    res.status(404).json({ message: "Nie znaleziono produktu" });
+    res.status(404).send();
   }
+});
+
+app.patch("/templates/:id", (req, res) => {
+  const template = templates.find((t) => t.id === req.params.id);
+  if (template) {
+    if (req.body.name) template.name = req.body.name;
+    res.json(template);
+  } else {
+    res.status(404).json({ message: "Nie znaleziono szablonu" });
+  }
+});
+
+app.delete("/templates/:id", (req, res) => {
+  templates = templates.filter((t) => t.id !== req.params.id);
+  res.status(204).send();
 });
 
 app.listen(PORT, () => console.log(`Backend działa na porcie ${PORT}`));
