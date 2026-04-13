@@ -1,5 +1,6 @@
-import React, { useState, useCallback } from 'react';
-import { StyleSheet, FlatList, View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Alert, ScrollView } from 'react-native';
+import React, { useState, useCallback, useEffect } from 'react';
+import { StyleSheet, FlatList, View, Text, TextInput, TouchableOpacity, Keyboard, Alert, ScrollView } from 'react-native';
+import { colors, globalStyles } from '../styles/theme';
 import { useFocusEffect } from '@react-navigation/native';
 import axios from 'axios';
 import { Trash2, Plus, CheckCircle2, Circle, Save, Edit2, Check } from 'lucide-react-native';
@@ -17,6 +18,13 @@ export default function ListScreen({ items, setItems, onArchive }) {
   
   const [editingId, setEditingId] = useState(null);
   const [editAmount, setEditAmount] = useState('');
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', e => setKeyboardHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
 
   const totalItems = items.length;
   const boughtItems = items.filter(i => i.isBought).length;
@@ -92,7 +100,7 @@ export default function ListScreen({ items, setItems, onArchive }) {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingBottom: keyboardHeight > 0 ? Math.max(0, keyboardHeight - 55) : 0 }]}>
       {totalItems > 0 && (
         <View style={styles.statsContainer}>
           <View style={styles.statsTextRow}>
@@ -126,6 +134,7 @@ export default function ListScreen({ items, setItems, onArchive }) {
       )}
 
       <FlatList
+        style={{ flex: 1 }}
         data={items}
         keyExtractor={(item) => item.id.toString()}
         renderItem={({ item }) => (
@@ -172,7 +181,7 @@ export default function ListScreen({ items, setItems, onArchive }) {
         contentContainerStyle={{ padding: 15 }}
       />
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.inputWrapper}>
+      <View style={styles.inputWrapper}>
         <View style={styles.unitsRow}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             {UNITS.map(u => (
@@ -187,38 +196,38 @@ export default function ListScreen({ items, setItems, onArchive }) {
           <TextInput style={[styles.input, {width: 60}]} placeholder="Ilość" value={amount} onChangeText={setAmount} keyboardType="numeric" />
           <TouchableOpacity style={styles.addBtn} onPress={addItem}><Plus color="white" /></TouchableOpacity>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  statsContainer: { backgroundColor: 'white', paddingHorizontal: 20, paddingTop: 15, paddingBottom: 5 },
+  container: globalStyles.container,
+  statsContainer: { backgroundColor: colors.white, paddingHorizontal: 20, paddingTop: 15, paddingBottom: 5 },
   statsTextRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  statsLabel: { fontSize: 13, fontWeight: 'bold', color: '#64748b' },
-  progressBarBg: { height: 8, backgroundColor: '#e2e8f0', borderRadius: 4, overflow: 'hidden' },
-  progressBarFill: { height: '100%', backgroundColor: '#10b981' },
-  actionHeader: { padding: 15, backgroundColor: 'white', borderBottomWidth: 1, borderColor: '#e2e8f0', gap: 10 },
-  archiveBtn: { backgroundColor: '#38bdf8', padding: 12, borderRadius: 8, alignItems: 'center' },
-  archiveBtnText: { color: 'white', fontWeight: 'bold', fontSize: 16 },
+  statsLabel: { fontSize: 13, fontWeight: 'bold', color: colors.gray },
+  progressBarBg: { height: 8, backgroundColor: colors.border, borderRadius: 4, overflow: 'hidden' },
+  progressBarFill: { height: '100%', backgroundColor: colors.green },
+  actionHeader: { padding: 15, backgroundColor: colors.white, borderBottomWidth: 1, borderColor: colors.border, gap: 10 },
+  archiveBtn: { ...globalStyles.primaryBtn },
+  archiveBtnText: { ...globalStyles.primaryBtnText },
   templateRow: { flexDirection: 'row', gap: 10 },
-  templateInput: { flex: 1, backgroundColor: '#f1f5f9', padding: 10, borderRadius: 8, borderWidth: 1, borderColor: '#e2e8f0' },
-  saveTemplateBtn: { backgroundColor: '#10b981', padding: 12, borderRadius: 8, justifyContent: 'center', alignItems: 'center', width: 50 },
-  card: { backgroundColor: 'white', padding: 15, borderRadius: 10, flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10, elevation: 2 },
+  templateInput: { flex: 1, ...globalStyles.input, borderWidth: 1, borderColor: colors.border },
+  saveTemplateBtn: { ...globalStyles.greenBtn, width: 50 },
+  card: { ...globalStyles.card, flexDirection: 'row', justifyContent: 'space-between', borderRadius: 10, marginBottom: 10 },
   row: { flexDirection: 'row', alignItems: 'center', flex: 1 },
-  name: { fontSize: 16, fontWeight: '600', color: '#334155' },
-  bought: { textDecorationLine: 'line-through', color: '#94a3b8' },
-  amountLabel: { fontSize: 12, color: '#64748b' },
-  inputWrapper: { backgroundColor: 'white', borderTopWidth: 1, borderColor: '#e2e8f0' },
+  name: { fontSize: 16, fontWeight: '600', color: colors.dark },
+  bought: { textDecorationLine: 'line-through', color: colors.grayLight },
+  amountLabel: { fontSize: 12, color: colors.gray },
+  inputWrapper: { backgroundColor: colors.white, borderTopWidth: 1, borderColor: colors.border },
   unitsRow: { paddingHorizontal: 15, paddingTop: 10, flexDirection: 'row' },
-  unitChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: '#f1f5f9', marginRight: 8 },
-  unitChipActive: { backgroundColor: '#6366f1' },
-  unitText: { color: '#64748b', fontSize: 12, fontWeight: '600' },
-  unitTextActive: { color: 'white' },
+  unitChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: colors.grayBg, marginRight: 8 },
+  unitChipActive: { backgroundColor: colors.yellow },
+  unitText: { color: colors.gray, fontSize: 12, fontWeight: '600' },
+  unitTextActive: { color: colors.dark },
   inputArea: { flexDirection: 'row', padding: 15, paddingTop: 10, gap: 10 },
-  input: { flex: 1, backgroundColor: '#f1f5f9', padding: 10, borderRadius: 8 },
-  addBtn: { backgroundColor: '#6366f1', padding: 12, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
+  input: { flex: 1, ...globalStyles.input },
+  addBtn: { ...globalStyles.greenBtn },
   editRow: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
-  editInput: { backgroundColor: '#f1f5f9', paddingHorizontal: 5, paddingVertical: 2, borderRadius: 4, width: 50, textAlign: 'center', fontSize: 12 }
+  editInput: { backgroundColor: colors.grayBg, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 4, width: 50, textAlign: 'center', fontSize: 12 },
 });

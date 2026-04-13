@@ -42,3 +42,6 @@ yarn-error.*
 
 #enviroment
 .env
+
+# SQLite database
+backend/database.db

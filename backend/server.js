@@ -1,56 +1,18 @@
 const express = require("express");
 const cors = require("cors");
+const db = require("./db");
 const app = express();
 const PORT = 3000;
 
 app.use(cors());
 app.use(express.json());
 
-let shoppingList = [
-  { id: "1", name: "Mleko", amount: "2", unit: "l", isBought: false },
-  { id: "2", name: "Chleb", amount: "1", unit: "szt", isBought: true },
-];
+// --- ITEMS ---
 
-let archives = [
-  {
-    id: "a1",
-    date: "10.04.2026, 14:30:00",
-    items: [
-      { name: "Jajka", amount: "10", unit: "szt" },
-      { name: "Masło", amount: "1", unit: "szt" },
-      { name: "Pomidory", amount: "0.5", unit: "kg" },
-    ],
-  },
-  {
-    id: "a2",
-    date: "05.04.2026, 09:15:00",
-    items: [
-      { name: "Kawa", amount: "1", unit: "op" },
-      { name: "Cukier", amount: "1", unit: "kg" },
-    ],
-  },
-];
-
-let templates = [
-  {
-    id: "t1",
-    name: "Podstawowe",
-    items: [
-      { name: "Chleb", amount: "1", unit: "szt" },
-      { name: "Mleko", amount: "2", unit: "l" },
-    ],
-  },
-  {
-    id: "t2",
-    name: "Siłownia",
-    items: [
-      { name: "Woda", amount: "1.5", unit: "l" },
-      { name: "Banan", amount: "3", unit: "szt" },
-    ],
-  },
-];
-
-app.get("/items", (req, res) => res.json(shoppingList));
+app.get("/items", (req, res) => {
+  const items = db.prepare("SELECT * FROM items").all();
+  res.json(items.map(row => ({ ...row, isBought: row.isBought === 1 })));
+});
 
 app.post("/items", (req, res) => {
   const newItem = {
@@ -58,110 +20,152 @@ app.post("/items", (req, res) => {
     name: req.body.name,
     amount: req.body.amount || "1",
     unit: req.body.unit || "szt",
-    isBought: false,
+    isBought: 0,
   };
-  shoppingList.push(newItem);
-  res.status(201).json(newItem);
+  db.prepare("INSERT INTO items (id, name, amount, unit, isBought) VALUES (?, ?, ?, ?, ?)").run(
+    newItem.id, newItem.name, newItem.amount, newItem.unit, newItem.isBought
+  );
+  res.status(201).json({ ...newItem, isBought: false });
 });
 
 app.patch("/items/:id", (req, res) => {
-  const item = shoppingList.find((i) => i.id === req.params.id);
+  const item = db.prepare("SELECT * FROM items WHERE id = ?").get(req.params.id);
 
   if (!item) {
     return res.status(404).json({ message: "Nie znaleziono produktu" });
   }
 
   if (req.body && req.body.amount !== undefined) {
-    item.amount = req.body.amount;
+    db.prepare("UPDATE items SET amount = ? WHERE id = ?").run(req.body.amount, item.id);
+    res.json({ ...item, amount: req.body.amount, isBought: item.isBought === 1 });
   } else {
-    item.isBought = !item.isBought;
+    const newBought = item.isBought === 1 ? 0 : 1;
+    db.prepare("UPDATE items SET isBought = ? WHERE id = ?").run(newBought, item.id);
+    res.json({ ...item, isBought: newBought === 1 });
   }
-
-  res.json(item);
 });
 
 app.delete("/items/:id", (req, res) => {
-  shoppingList = shoppingList.filter((item) => item.id !== req.params.id);
+  db.prepare("DELETE FROM items WHERE id = ?").run(req.params.id);
   res.status(204).send();
 });
 
 app.delete("/items-all", (req, res) => {
-  shoppingList = [];
+  db.prepare("DELETE FROM items").run();
   res.status(204).send();
 });
 
+// --- ARCHIVES ---
+
 app.post("/archive", (req, res) => {
-  if (shoppingList.length === 0) {
+  const items = db.prepare("SELECT * FROM items").all();
+  if (items.length === 0) {
     return res.status(400).json({ message: "Lista jest pusta" });
   }
 
-  const archivedList = {
-    id: Date.now().toString(),
-    date: new Date().toLocaleString("pl-PL"),
-    items: [...shoppingList],
-  };
+  const archiveId = Date.now().toString();
+  const date = new Date().toLocaleString("pl-PL");
 
-  archives.push(archivedList);
-  shoppingList = [];
-  res.status(201).json(archivedList);
+  const insertArchive = db.prepare("INSERT INTO archives (id, date) VALUES (?, ?)");
+  const insertItem = db.prepare("INSERT INTO archive_items (archive_id, name, amount, unit) VALUES (?, ?, ?, ?)");
+
+  db.transaction(() => {
+    insertArchive.run(archiveId, date);
+    for (const item of items) {
+      insertItem.run(archiveId, item.name, item.amount, item.unit);
+    }
+    db.prepare("DELETE FROM items").run();
+  })();
+
+  const archiveItems = db.prepare("SELECT name, amount, unit FROM archive_items WHERE archive_id = ?").all(archiveId);
+  res.status(201).json({ id: archiveId, date, items: archiveItems });
 });
 
-app.get("/archives", (req, res) => res.json(archives));
+app.get("/archives", (req, res) => {
+  const archives = db.prepare("SELECT * FROM archives ORDER BY rowid DESC").all();
+  const result = archives.map(archive => ({
+    ...archive,
+    items: db.prepare("SELECT name, amount, unit FROM archive_items WHERE archive_id = ?").all(archive.id),
+  }));
+  res.json(result);
+});
 
-app.delete("/archives-all", (req, res) => {
-  archives = [];
+app.delete("/archives/:id", (req, res) => {
+  db.prepare("DELETE FROM archives WHERE id = ?").run(req.params.id);
   res.status(204).send();
 });
 
-app.get("/templates", (req, res) => res.json(templates));
+app.delete("/archives-all", (req, res) => {
+  db.prepare("DELETE FROM archives").run();
+  res.status(204).send();
+});
+
+// --- TEMPLATES ---
+
+app.get("/templates", (req, res) => {
+  const templates = db.prepare("SELECT * FROM templates").all();
+  const result = templates.map(template => ({
+    ...template,
+    items: db.prepare("SELECT name, amount, unit FROM template_items WHERE template_id = ?").all(template.id),
+  }));
+  res.json(result);
+});
 
 app.post("/templates", (req, res) => {
   const { name } = req.body;
-  if (!name || shoppingList.length === 0) {
+  const items = db.prepare("SELECT * FROM items").all();
+  if (!name || items.length === 0) {
     return res.status(400).json({ message: "Brak nazwy lub lista jest pusta" });
   }
-  const newTemplate = {
-    id: Date.now().toString(),
-    name: name,
-    items: shoppingList.map((item) => ({
-      name: item.name,
-      amount: item.amount,
-      unit: item.unit || "szt",
-    })),
-  };
-  templates.push(newTemplate);
-  res.status(201).json(newTemplate);
+
+  const templateId = Date.now().toString();
+  const insertTemplate = db.prepare("INSERT INTO templates (id, name) VALUES (?, ?)");
+  const insertItem = db.prepare("INSERT INTO template_items (template_id, name, amount, unit) VALUES (?, ?, ?, ?)");
+
+  db.transaction(() => {
+    insertTemplate.run(templateId, name);
+    for (const item of items) {
+      insertItem.run(templateId, item.name, item.amount, item.unit || "szt");
+    }
+  })();
+
+  const templateItems = db.prepare("SELECT name, amount, unit FROM template_items WHERE template_id = ?").all(templateId);
+  res.status(201).json({ id: templateId, name, items: templateItems });
 });
 
 app.post("/templates/apply/:id", (req, res) => {
-  const template = templates.find((t) => t.id === req.params.id);
-  if (template) {
-    const newItems = template.items.map((i) => ({
-      id: Math.random().toString(36).substring(2, 11),
-      name: i.name,
-      amount: i.amount,
-      unit: i.unit || "szt",
-      isBought: false,
-    }));
-    shoppingList.push(...newItems);
-    res.json(shoppingList);
-  } else {
-    res.status(404).send();
+  const templateItems = db.prepare("SELECT * FROM template_items WHERE template_id = ?").all(req.params.id);
+  if (templateItems.length === 0) {
+    const templateExists = db.prepare("SELECT id FROM templates WHERE id = ?").get(req.params.id);
+    if (!templateExists) return res.status(404).send();
   }
+
+  const insertItem = db.prepare("INSERT INTO items (id, name, amount, unit, isBought) VALUES (?, ?, ?, ?, 0)");
+  db.transaction(() => {
+    for (const item of templateItems) {
+      insertItem.run(Math.random().toString(36).substring(2, 11), item.name, item.amount, item.unit || "szt");
+    }
+  })();
+
+  const allItems = db.prepare("SELECT * FROM items").all();
+  res.json(allItems.map(row => ({ ...row, isBought: row.isBought === 1 })));
 });
 
 app.patch("/templates/:id", (req, res) => {
-  const template = templates.find((t) => t.id === req.params.id);
-  if (template) {
-    if (req.body.name) template.name = req.body.name;
-    res.json(template);
-  } else {
-    res.status(404).json({ message: "Nie znaleziono szablonu" });
+  const template = db.prepare("SELECT * FROM templates WHERE id = ?").get(req.params.id);
+  if (!template) {
+    return res.status(404).json({ message: "Nie znaleziono szablonu" });
   }
+  if (req.body.name) {
+    db.prepare("UPDATE templates SET name = ? WHERE id = ?").run(req.body.name, template.id);
+  }
+  const updated = db.prepare("SELECT * FROM templates WHERE id = ?").get(template.id);
+  const items = db.prepare("SELECT name, amount, unit FROM template_items WHERE template_id = ?").all(template.id);
+  res.json({ ...updated, items });
 });
 
 app.delete("/templates/:id", (req, res) => {
-  templates = templates.filter((t) => t.id !== req.params.id);
+  db.prepare("DELETE FROM templates WHERE id = ?").run(req.params.id);
   res.status(204).send();
 });
 

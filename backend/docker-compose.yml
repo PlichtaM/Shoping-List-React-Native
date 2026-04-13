@@ -5,3 +5,8 @@ services:
       - "3000:3000"
     environment:
       - NODE_ENV=development
+    volumes:
+      - sqlite-data:/app/database.db
+
+volumes:
+  sqlite-data:

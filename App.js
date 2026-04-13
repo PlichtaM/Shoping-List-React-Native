@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, Alert } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, Alert, Image } from "react-native";
+import { colors } from "./styles/theme";
 import { NavigationContainer } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import {
   ListChecks,
   Settings,
@@ -20,25 +22,17 @@ const API_BASE = process.env.EXPO_PUBLIC_API_URL;
 function SettingsScreen({ onClearAll, onClearArchives }) {
   return (
     <View style={styles.center}>
-      <Settings color="#64748b" size={64} />
+      <Image source={require('./assets/shopping-cart.png')} style={styles.logo} resizeMode="contain" />
+      <Text style={styles.appName}>SMARTCART</Text>
       <Text style={styles.statsTitle}>Zarządzanie danymi</Text>
-      
-      <TouchableOpacity
-        style={[styles.menuItem, { borderColor: "#ef4444", marginTop: 30 }]}
-        onPress={onClearAll}
-      >
-        <Text style={{ color: "#ef4444", fontWeight: "bold", textAlign: "center" }}>
-          Wyczyść obecną listę
-        </Text>
+      <Text style={styles.subtitle}>Wyczyść listę zakupów lub całe archiwum. Operacji nie można cofnąć.</Text>
+
+      <TouchableOpacity style={[styles.menuItem, { marginTop: 30 }]} onPress={onClearAll}>
+        <Text style={styles.menuItemText}>Wyczyść obecną listę</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity
-        style={[styles.menuItem, { borderColor: "#ef4444" }]}
-        onPress={onClearArchives}
-      >
-        <Text style={{ color: "#ef4444", fontWeight: "bold", textAlign: "center" }}>
-          Wyczyść historię archiwum
-        </Text>
+      <TouchableOpacity style={styles.menuItem} onPress={onClearArchives}>
+        <Text style={styles.menuItemText}>Wyczyść historię archiwum</Text>
       </TouchableOpacity>
       <Text style={styles.version}>SmartCart {process.env.EXPO_PUBLIC_VERSION}</Text>
     </View>
@@ -74,12 +68,22 @@ export default function App() {
   };
 
   return (
+    <SafeAreaProvider>
     <NavigationContainer>
       <Tab.Navigator
         screenOptions={{
-          tabBarActiveTintColor: "#6366f1",
-          tabBarInactiveTintColor: "#94a3b8",
-          tabBarStyle: { height: 60, paddingBottom: 10 },
+          tabBarActiveTintColor: "#ffffff",
+          tabBarInactiveTintColor: "#1e293b",
+          tabBarStyle: { backgroundColor: '#FBBF24', paddingBottom: 5 },
+          headerStyle: { backgroundColor: '#FBBF24' },
+          headerTitleAlign: 'center',
+          headerTitle: () => (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Image source={require('./assets/shopping-cart.png')} style={{ width: 36, height: 36 }} resizeMode="contain" />
+              <Text style={{ fontSize: 20, fontWeight: '700', color: '#ffffff', letterSpacing: 3, fontFamily: 'monospace' }}>SMARTCART</Text>
+            </View>
+          ),
+          headerShadowVisible: false,
         }}
       >
         <Tab.Screen
@@ -117,6 +121,7 @@ export default function App() {
         </Tab.Screen>
       </Tab.Navigator>
     </NavigationContainer>
+    </SafeAreaProvider>
   );
 }
 
@@ -125,23 +130,28 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#f8fafc",
+    backgroundColor: colors.white,
     padding: 20,
   },
+  logo: { width: 90, height: 90 },
+  appName: { fontSize: 28, fontWeight: '700', color: colors.yellow, marginTop: 10, letterSpacing: 3, fontFamily: 'monospace' },
   statsTitle: {
-    fontSize: 22,
-    fontWeight: "800",
+    fontSize: 16,
+    fontWeight: "700",
     marginTop: 20,
-    color: "#1e293b",
+    marginBottom: 4,
+    color: colors.gray,
+    letterSpacing: 1,
+    textAlign: 'center',
   },
   menuItem: {
     width: "100%",
     padding: 15,
-    backgroundColor: "white",
+    backgroundColor: colors.redLight,
     borderRadius: 10,
     marginTop: 10,
-    borderWidth: 1,
-    borderColor: "#e2e8f0",
   },
-  version: { marginTop: 40, color: "#94a3b8", fontSize: 12 },
+  subtitle: { fontSize: 13, color: colors.grayLight, textAlign: 'center', marginTop: 6, lineHeight: 20, paddingHorizontal: 10 },
+  menuItemText: { color: colors.red, fontWeight: "bold", textAlign: "center", fontSize: 15 },
+  version: { marginTop: 40, color: colors.grayLight, fontSize: 12 },
 });

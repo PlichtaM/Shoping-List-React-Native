@@ -1,10 +1,11 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert } from 'react-native';
+import { colors, globalStyles } from '../styles/theme';
 import { useFocusEffect } from '@react-navigation/native';
 import axios from 'axios';
-import { Calendar } from 'lucide-react-native';
+import { Calendar, Trash2 } from 'lucide-react-native';
 
-const API_URL = `${process.env.EXPO_PUBLIC_API_URL}/archives`; 
+const API_URL = `${process.env.EXPO_PUBLIC_API_URL}/archives`;
 
 export default function ArchiveScreen() {
   const [archivedLists, setArchivedLists] = useState([]);
@@ -24,11 +25,35 @@ export default function ArchiveScreen() {
     }, [])
   );
 
+  const deleteArchive = (id) => {
+    Alert.alert(
+      'Usuń archiwum',
+      'Czy na pewno chcesz usunąć tę listę z archiwum?',
+      [
+        { text: 'Anuluj', style: 'cancel' },
+        {
+          text: 'Usuń',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await axios.delete(`${API_URL}/${id}`);
+              setArchivedLists(prev => prev.filter(a => a.id !== id));
+            } catch (e) {
+              Alert.alert('Błąd', 'Nie udało się usunąć archiwum.');
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const renderArchive = ({ item }) => (
     <View style={styles.archiveCard}>
-      <View style={styles.dateRow}>
-        <Calendar size={16} color="#6366f1" />
-        <Text style={styles.dateText}>{item.date}</Text>
+      <View style={styles.cardHeader}>
+        <View style={styles.dateRow}>
+          <Calendar size={22} color="#FBBF24" />
+          <Text style={styles.dateText}>{item.date}</Text>
+        </View>
       </View>
       <Text style={styles.itemCount}>Produkty: {item.items.length}</Text>
       <View style={styles.itemsPreview}>
@@ -54,12 +79,14 @@ export default function ArchiveScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  archiveCard: { backgroundColor: 'white', padding: 15, borderRadius: 12, marginBottom: 15, elevation: 2 },
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 5 },
-  dateText: { fontWeight: '700', color: '#1e293b' },
-  itemCount: { fontSize: 12, color: '#64748b', marginBottom: 10 },
-  itemsPreview: { borderTopWidth: 1, borderTopColor: '#f1f5f9', paddingTop: 8 },
-  previewText: { fontSize: 13, color: '#475569' },
-  empty: { textAlign: 'center', marginTop: 50, color: '#94a3b8' }
+  container: globalStyles.container,
+  archiveCard: globalStyles.card,
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  dateText: { fontWeight: '700', color: colors.dark },
+  itemCount: { fontSize: 12, color: colors.gray, marginBottom: 10 },
+  itemsPreview: { borderTopWidth: 1, borderTopColor: colors.grayBg, paddingTop: 8 },
+  previewText: { fontSize: 13, color: colors.gray },
+  deleteBtn: globalStyles.deleteBtn,
+  empty: globalStyles.emptyText,
 });

@@ -1,0 +1,280 @@
+DOKUMENTACJA PROJEKTU - SmartCart
+==================================
+
+
+1. SPECYFIKACJA
+===============
+
+1.1 Krotki opis projektu
+-------------------------
+SmartCart to mobilna aplikacja do zarzadzania listami zakupow, umozliwiajaca
+tworzenie, edytowanie i archiwizowanie list produktow. Aplikacja sklada sie
+z frontendu w React Native (Expo) oraz backendu REST API w Node.js z baza
+danych SQLite. Dane przechowywane sa trwale po stronie serwera i dostepne
+natychmiast po uruchomieniu aplikacji. Interfejs jest w pelni w jezyku
+polskim i dostosowany do urzadzen mobilnych z systemem Android.
+
+
+1.2 Wymagania funkcjonalne
+---------------------------
+F1 - Uzytkownik moze dodac produkt do listy zakupow podajac nazwe, ilosc
+     i jednostke miary (szt / kg / g / l / ml / opak.)
+
+F2 - Uzytkownik moze oznaczyc produkt jako kupiony lub cofnac oznaczenie
+     (toggle) - widoczny pasek postepu zakupow
+
+F3 - Uzytkownik moze zarchiwizowac aktualna liste zakupow; archiwum
+     przechowuje date i godzine oraz pelna liste produktow
+
+F4 - Uzytkownik moze tworzyc nazwane szablony list zakupow na podstawie
+     aktualnej listy oraz stosowac je do nowej listy jednym przyciskiem
+
+F5 - Uzytkownik moze usunac pojedynczy produkt, pojedyncze archiwum
+     lub szablon (z potwierdzeniem)
+
+F6 - Uzytkownik moze edytowac ilosc produktu bezposrednio na liscie
+     zakupow bez koniecznosci usuwania i dodawania go ponownie
+
+
+1.3 Wymagania pozafunkcjonalne
+-------------------------------
+P1 - Dane uzytkownika sa trwale przechowywane w relacyjnej bazie danych
+     SQLite i nie sa tracone po restarcie serwera
+
+P2 - Aplikacja dziala poprawnie na urzadzeniach z systemem Android
+     w orientacji pionowej, niezaleznie od rozmiaru ekranu
+     (obsluga SafeAreaProvider i dynamiczna obsluga klawiatury)
+
+P3 - Czas odpowiedzi serwera na operacje lokalne (siec LAN)
+     nie przekracza 1 sekundy
+
+
+1.4 Potencjalni odbiorcy systemu
+---------------------------------
+1. Konsumenci indywidualni
+   Osoby robice codzienne zakupy spozywcze, ktore chca miec zorganizowana
+   liste produktow w telefonie i sledzic postep zakupow na biezaco.
+
+2. Rodziny i gospodarstwa domowe
+   Wiele osob wspoldzielajacych jedna liste zakupow prowadzona centralnie
+   przez serwer; kazdy czlonek rodziny moze w czasie rzeczywistym widziec
+   aktualny stan listy.
+
+
+1.5 Potencjalne korzysci biznesowe
+------------------------------------
+1. Oszczednosc czasu
+   Szablony list zakupow eliminuja koniecznosc recznego wpisywania tych
+   samych produktow przy kazdych zakupach (np. cotygodniowe zakupy
+   spozywcze).
+
+2. Redukcja bledow zakupowych
+   Wizualny pasek postepu i oznaczanie produktow jako kupionych minimalizuja
+   ryzyko pominiecia pozycji na liscie oraz powielania zakupow.
+
+
+==================================
+2. DOKUMENTACJA TECHNICZNA
+==================================
+
+2.1 Stos technologiczny
+------------------------
+Element                  | Technologia                          | Wersja
+-------------------------|--------------------------------------|------------------
+Framework mobilny        | React Native + Expo                  | RN 0.81.5 / Expo 54
+Nawigacja                | React Navigation - Bottom Tabs       | 7.x
+Backend                  | Node.js + Express                    | Express 5.x
+Baza danych              | SQLite via better-sqlite3            | 11.x
+Klient HTTP              | axios                                | 1.x
+System stylow            | StyleSheet (React Native) + theme.js | -
+Ikony                    | lucide-react-native                  | 1.8.x
+Konteneryzacja           | Docker + Docker Compose              | -
+
+
+2.2 Dokumentacja modeli danych (klas)
+---------------------------------------
+
+Model: Item (Produkt na liscie)
+  id       : String   - unikalny identyfikator (timestamp)
+  name     : String   - nazwa produktu
+  amount   : String   - ilosc
+  unit     : String   - jednostka miary: szt | kg | g | l | ml | opak.
+  isBought : Boolean  - czy produkt zostal kupiony
+
+  Tabela SQLite: items
+
+
+Model: Archive (Archiwum listy)
+  id    : String        - unikalny identyfikator (timestamp)
+  date  : String        - data archiwizacji (format pl-PL, np. "10.04.2026, 14:30:00")
+  items : ArchiveItem[] - lista produktow w archiwum
+    name   : String
+    amount : String
+    unit   : String
+
+  Tabele SQLite: archives + archive_items (relacja 1:N, ON DELETE CASCADE)
+
+
+Model: Template (Szablon listy)
+  id    : String          - unikalny identyfikator (timestamp)
+  name  : String          - nazwa szablonu (np. "Zakupy tygodniowe")
+  items : TemplateItem[]  - produkty w szablonie
+    name   : String
+    amount : String
+    unit   : String
+
+  Tabele SQLite: templates + template_items (relacja 1:N, ON DELETE CASCADE)
+
+
+2.3 Architektura systemu
+-------------------------
+
+  [Telefon Android]
+  (React Native / Expo Go)
+        |
+        | HTTP / REST API (axios, JSON)
+        v
+  [Node.js + Express :3000]
+  (REST API - 14 endpointow)
+        |
+        | SQL (synchroniczny, better-sqlite3)
+        v
+  [SQLite - database.db]
+  tabele: items, archives, archive_items, templates, template_items
+
+
+==================================
+3. KOMUNIKACJA Z CZESCIA SERWEROWA
+==================================
+
+Aplikacja mobilna komunikuje sie z backendem za pomoca biblioteki axios
+i protokolu HTTP. Backend udostepnia RESTful API na porcie 3000.
+
+Pelna lista endpointow:
+------------------------
+Metoda   | Endpoint                  | Opis
+---------|---------------------------|----------------------------------------
+GET      | /items                    | Pobiera aktualna liste produktow
+POST     | /items                    | Dodaje nowy produkt do listy
+PATCH    | /items/:id                | Edytuje ilosc lub przelacza status kupiony
+DELETE   | /items/:id                | Usuwa produkt z listy
+DELETE   | /items-all                | Czysci cala liste produktow
+POST     | /archive                  | Archiwizuje aktualna liste i czysci ja
+GET      | /archives                 | Pobiera liste wszystkich archiwow
+DELETE   | /archives/:id             | Usuwa pojedyncze archiwum
+DELETE   | /archives-all             | Czysci cale archiwum
+GET      | /templates                | Pobiera wszystkie szablony
+POST     | /templates                | Tworzy szablon z aktualnej listy
+POST     | /templates/apply/:id      | Kopiuje produkty szablonu do listy
+PATCH    | /templates/:id            | Zmienia nazwe szablonu
+DELETE   | /templates/:id            | Usuwa szablon
+
+Przyklady implementacji komunikacji (screens/ListScreen.js):
+-------------------------------------------------------------
+// F1 - Dodanie produktu (POST)
+const addItem = async () => {
+  const res = await axios.post(API_URL, { name, amount, unit });
+  setItems([...items, res.data]);
+};
+
+// F2 - Oznaczenie jako kupiony (PATCH)
+const toggleStatus = async (id) => {
+  const res = await axios.patch(`${API_URL}/${id}`);
+  setItems(items.map(i => i.id === id ? res.data : i));
+};
+
+// F6 - Edycja ilosci (PATCH z body)
+const saveEdit = async (id) => {
+  const res = await axios.patch(`${API_URL}/${id}`, { amount: editAmount });
+  setItems(items.map(i => i.id === id ? res.data : i));
+};
+
+// Pobieranie listy przy wejsciu na ekran (GET)
+useFocusEffect(useCallback(() => {
+  axios.get(API_URL).then(res => setItems(res.data));
+}, [setItems]));
+
+Konfiguracja URL backendu (plik .env):
+  EXPO_PUBLIC_API_URL=http://192.168.x.x:3000
+
+
+==================================
+4. WARSTWA FUNKCJONALNA
+==================================
+
+Zgodnosc implementacji z wymaganiami funkcjonalnymi:
+
+ID | Wymaganie             | Ekran              | Funkcja            | Endpoint
+---|-----------------------|--------------------|--------------------|-----------------------
+F1 | Dodawanie produktu    | ListScreen.js      | addItem()          | POST /items
+F2 | Oznaczanie kupiony    | ListScreen.js      | toggleStatus()     | PATCH /items/:id
+F3 | Archiwizacja listy    | App.js             | archiveCurrentList()| POST /archive
+F4 | Szablony              | TemplatesScreen.js | applyTemplate()    | POST /templates/apply/:id
+F5 | Usuwanie              | List/Archive/Templ.| delete*()          | DELETE /...
+F6 | Edycja ilosci         | ListScreen.js      | saveEdit()         | PATCH /items/:id
+
+
+==================================
+5. WARSTWA WIDOKU
+==================================
+
+Motyw kolorystyczny (zdefiniowany w styles/theme.js):
+  yellow   #FBBF24  - Naglowek, tab bar, przyciski glowne
+  green    #10b981  - Przycisk dodawania (+), zapis szablonu, pasek postepu
+  red      #ef4444  - Ikony usuwania
+  redLight #fef2f2  - Tlo przyciskow usuwania
+  white    #ffffff  - Tlo ekranow, karty
+  dark     #1e293b  - Tekst glowny
+
+Ekrany aplikacji:
+  Lista zakupow   screens/ListScreen.js       Pasek postepu, lista, pole dodawania
+  Szablony        screens/TemplatesScreen.js   Karty szablonow z rozwijaniem
+  Archiwum        screens/ArchiveScreen.js     Karty archiwalnych list z data
+  Opcje           App.js (inline)              Logo, nazwa, zarzadzanie danymi
+
+Responsywnosc:
+  - SafeAreaProvider - poprawne marginesy na kazdym urzadzeniu Android
+  - Keyboard.addListener - pole dodawania widoczne ponad klawiatura
+  - Orientacja portrait zablokowana w app.json
+
+
+==================================
+6. KONWENCJE NAZEWNICZE
+==================================
+
+  Komponenty React    - PascalCase:        ListScreen, TemplatesScreen
+  Funkcje i zmienne   - camelCase:         addItem, toggleStatus
+  Stale               - UPPER_SNAKE_CASE:  API_URL, TEMPLATE_API, UNITS
+  Style               - camelCase:         archiveBtn, deleteBtn, progressBarFill
+  Kolory              - przez theme.js:    colors.yellow, colors.green
+  Pliki               - PascalCase (komponenty), camelCase (moduly: theme.js, db.js)
+
+
+==================================
+7. STRUKTURA PROJEKTU
+==================================
+
+Shoping-List-React-Native/
+  App.js                    - Glowna nawigacja + SettingsScreen
+  index.js                  - Rejestracja komponentu Expo
+  app.json                  - Konfiguracja Expo
+  .env                      - Konfiguracja URL backendu (nie w repo)
+  .env.example              - Szablon zmiennych srodowiskowych
+  DOKUMENTACJA.txt          - Niniejszy dokument
+  assets/
+    shopping-cart.png       - Logo aplikacji
+    icon.png
+    splash-icon.png
+  screens/
+    ListScreen.js           - Ekran glownej listy zakupow
+    TemplatesScreen.js      - Ekran szablonow
+    ArchiveScreen.js        - Ekran archiwum
+  styles/
+    theme.js                - Globalny system kolorow i stylow
+  backend/
+    server.js               - Express REST API (14 endpointow)
+    db.js                   - Inicjalizacja SQLite, schema, seeding
+    database.db             - Plik bazy danych SQLite (nie w repo)
+    package.json
+    Dockerfile
+    docker-compose.yml

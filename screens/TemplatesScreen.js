@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, TextInput } from 'react-native';
+import { colors, globalStyles } from '../styles/theme';
 import { useFocusEffect } from '@react-navigation/native';
 import axios from 'axios';
 import { Copy, Trash2, Edit2, Check, ChevronDown, ChevronUp } from 'lucide-react-native';
@@ -110,7 +111,7 @@ export default function TemplatesScreen() {
                     <Trash2 size={20} color="#ef4444" />
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.btn} onPress={() => applyTemplate(item.id)}>
-                    <Copy size={20} color="white" />
+                    <Copy size={20} color="#1e293b" />
                     <Text style={styles.btnText}>Użyj</Text>
                   </TouchableOpacity>
                 </View>
@@ -145,27 +146,27 @@ export default function TemplatesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc', padding: 20 },
-  card: { backgroundColor: 'white', padding: 15, borderRadius: 12, marginBottom: 15, elevation: 2 },
+  container: { ...globalStyles.container, padding: 20 },
+  card: globalStyles.card,
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   infoCol: { flex: 1, paddingRight: 10 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
   editTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
-  name: { fontSize: 18, fontWeight: 'bold', color: '#1e293b' },
-  info: { color: '#64748b', fontSize: 12 },
-  previewText: { color: '#94a3b8', fontSize: 12, marginTop: 4, fontStyle: 'italic' },
+  name: { fontSize: 18, fontWeight: 'bold', color: colors.dark },
+  info: { color: colors.gray, fontSize: 12 },
+  previewText: { color: colors.grayLight, fontSize: 12, marginTop: 4, fontStyle: 'italic' },
   actionsGroup: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  btn: { backgroundColor: '#6366f1', flexDirection: 'row', padding: 8, borderRadius: 8, gap: 5, alignItems: 'center' },
-  deleteBtn: { padding: 8, backgroundColor: '#fef2f2', borderRadius: 8 },
-  btnText: { color: 'white', fontWeight: 'bold', fontSize: 14 },
-  editInput: { backgroundColor: '#f1f5f9', padding: 5, borderRadius: 6, fontSize: 16, flex: 1, borderWidth: 1, borderColor: '#e2e8f0' },
-  
-  expandedContent: { marginTop: 15, paddingTop: 10, borderTopWidth: 1, borderColor: '#f1f5f9' },
+  btn: { ...globalStyles.primaryBtn, flexDirection: 'row', padding: 8, gap: 5 },
+  deleteBtn: globalStyles.deleteBtn,
+  btnText: { color: colors.dark, fontWeight: 'bold', fontSize: 14 },
+  editInput: { ...globalStyles.input, padding: 5, fontSize: 16, flex: 1, borderWidth: 1, borderColor: colors.border },
+
+  expandedContent: { marginTop: 15, paddingTop: 10, borderTopWidth: 1, borderColor: colors.grayBg },
   expandedItem: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6, paddingHorizontal: 5 },
-  expandedItemName: { color: '#475569', fontSize: 14 },
-  expandedItemAmount: { color: '#64748b', fontSize: 14, fontWeight: '600' },
-  expandToggleBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 15, paddingTop: 10, borderTopWidth: 1, borderColor: '#f8fafc', gap: 5 },
-  expandToggleText: { color: '#94a3b8', fontSize: 12, fontWeight: '600' },
-  
-  empty: { textAlign: 'center', marginTop: 50, color: '#94a3b8' }
+  expandedItemName: { color: colors.gray, fontSize: 14 },
+  expandedItemAmount: { color: colors.gray, fontSize: 14, fontWeight: '600' },
+  expandToggleBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 15, paddingTop: 10, borderTopWidth: 1, borderColor: colors.grayBg, gap: 5 },
+  expandToggleText: { color: colors.grayLight, fontSize: 12, fontWeight: '600' },
+
+  empty: globalStyles.emptyText,
 });
